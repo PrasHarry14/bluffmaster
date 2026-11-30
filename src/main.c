@@ -1,3 +1,7 @@
+#define _POSIX_C_SOURCE 200809L
+#include <sys/select.h>
+#include <unistd.h>
+#include <errno.h>
 #include<stdio.h>
 #include<stdlib.h>
 #include<time.h>
@@ -121,6 +125,9 @@ void startRound(Game*game,Player players[]){
             printf("Choose a rank (1-13): ");
 
             if (scanf("%d", &chosenRank) != 1) {
+                if (feof(stdin)) {
+                exit(0);
+                }
                 printf("Please enter a number.\n");
 
                 int ch;
@@ -163,6 +170,9 @@ void playCards(Game *game, Player players[]) {
         printf("\nHow many cards do you want to play (1-4)? ");
 
         if (scanf("%d", &count) != 1) {
+            if (feof(stdin)) {
+            exit(0);
+        }
             printf("Invalid input! Enter a number.\n");
 
             int ch;
@@ -468,19 +478,137 @@ int shouldCallBluff(Game *game, int playerIndex) {
 
     return (rand() % 100) < chance;
 }
+static long long nowMs(void) {
+    struct timespec t;
+
+    clock_gettime(CLOCK_MONOTONIC, &t);
+
+    return (long long)t.tv_sec * 1000
+           + t.tv_nsec / 1000000;
+}
+
+int challengeWindow(Game *game) {
+
+    const int windowMs = 5000;
+
+    int accused = game->lastPlayer;
+    int firstBot = -1;
+    int botDelay = windowMs;
+
+    // Check whether each computer wants to challenge
+    for (int i = 1; i < PLAYERS; i++) {
+
+        // A player cannot challenge themselves
+        if (i == accused) {
+            continue;
+        }
+
+        if (shouldCallBluff(game, i)) {
+
+            // Random reaction time
+            int delay = 500 + rand() % 4500;
+
+            // Find the fastest computer
+            if (delay < botDelay) {
+                botDelay = delay;
+                firstBot = i;
+            }
+        }
+    }
+
+    printf("\nChallenge window: 5 seconds.\n");
+
+    if (accused != 0) {
+        printf("Type B and press Enter to call BLUFF!\n");
+    }
+
+    fflush(stdout);
+
+    long long start = nowMs();
+    long long deadline = start + botDelay;
+
+    while (1) {
+
+        long long remaining = deadline - nowMs();
+
+        if (remaining <= 0) {
+            break;
+        }
+
+        struct timeval timeout = {
+            remaining / 1000,
+            (remaining % 1000) * 1000
+        };
+
+        fd_set input;
+
+        FD_ZERO(&input);
+        FD_SET(STDIN_FILENO, &input);
+
+        int ready = select(
+            STDIN_FILENO + 1,
+            &input,
+            NULL,
+            NULL,
+            &timeout
+        );
+
+        if (ready < 0) {
+
+            if (errno == EINTR) {
+                continue;
+            }
+
+            perror("select");
+            exit(EXIT_FAILURE);
+        }
+
+        if (ready == 0) {
+            break;
+        }
+
+        char line[128];
+
+        if (!fgets(line, sizeof line, stdin)) {
+            exit(0);
+        }
+
+        // Human challenges before the fastest computer
+        if (nowMs() < deadline &&
+            accused != 0 &&
+            (line[0] == 'b' || line[0] == 'B') &&
+            line[1] == '\n') {
+
+            return 0;
+        }
+    }
+
+    if (firstBot != -1) {
+        printf("Computer calls BLUFF first!\n");
+    } else {
+        printf("Nobody called BLUFF.\n");
+    }
+
+    return firstBot;
+}
 
 
 
 
 
-int main(void){
+
+
+int main(void) {
+
     Card deck[DECK_SIZE];
-    Player players[PLAYERS]={
-    {"YOU",{{0}},0},
-    {"HARVEY",{{0}},0},
-    {"MIKE",{{0}},0},
-    {"JOE",{{0}},0}
-};
+
+    Player players[PLAYERS] = {
+        {"YOU", {{0}}, 0},
+        {"HARVEY", {{0}}, 0},
+        {"MIKE", {{0}}, 0},
+        {"JOE", {{0}}, 0}
+    };
+
     Game game = {
         .pileCount = 0,
         .currentPlayer = 0,
@@ -489,181 +617,101 @@ int main(void){
         .lastPlayCount = 0
     };
 
+    // Prevent input buffering problems
+    setvbuf(stdin, NULL, _IONBF, 0);
+
     srand((unsigned int)time(NULL));
+
     printf("Welcome to BLUFF MASTER!\n");
+
     initializeDeck(deck);
     printf("\n52 cards successfully created!\n");
+
     shuffleDeck(deck);
     printf("Deck shuffled successfully!\n");
+
     dealCards(deck, players);
     printf("Cards dealt successfully!\n");
-    showHand(&players[0]);
-    
-while (1) {
 
-    // STEP 1: Check whether someone played their last card
-    if (game.lastPlayer != -1 &&
-        players[game.lastPlayer].cardCount == 0) {
+    while (1) {
 
-        int possibleWinner = game.lastPlayer;
-        int challenger = game.currentPlayer;
-        int challenge = 0;
+        // Start a new round if necessary
+        if (game.currentRank == 0) {
 
-        printf("\n============================\n");
-        printf("    FINAL CARD PLAYED!\n");
-        printf("============================\n");
-
-        printf("%s has no cards left!\n",
-               players[possibleWinner].name);
-
-        // If YOU are the next player, choose
-        if (challenger == 0) {
-
-            int choice;
-
-            while (1) {
-                printf("\n1. Accept the play\n");
-                printf("2. Call BLUFF on %s\n",
-                       players[possibleWinner].name);
-                printf("Your choice: ");
-
-                if (scanf("%d", &choice) != 1) {
-                    int ch;
-                    while ((ch = getchar()) != '\n' &&
-                           ch != EOF) {
-                    }
-
-                    printf("Enter 1 or 2.\n");
-                    continue;
-                }
-
-                if (choice == 1 || choice == 2) {
-                    challenge = (choice == 2);
-                    break;
-                }
-
-                printf("Enter 1 or 2.\n");
+            if (game.currentPlayer == 0) {
+                showHand(&players[0]);
             }
 
-        } else {
-
-            // Computer decides whether to challenge
-            challenge = shouldCallBluff(&game, challenger);
-
-            if (challenge) {
-                printf("%s decides to challenge!\n",
-                       players[challenger].name);
-            } else {
-                printf("%s accepts the play.\n",
-                       players[challenger].name);
-            }
+            startRound(&game, players);
         }
 
-        // STEP 2: Resolve the final challenge
-        if (challenge) {
+        // Remember who is playing
+        int played = game.currentPlayer;
 
-            callBluff(&game, players, challenger);
+        // HUMAN TURN
+        if (played == 0) {
 
-            // If the accused still has zero cards,
-            // the challenge was unsuccessful
-            if (players[possibleWinner].cardCount == 0) {
+            printf("\n========================\n");
+            printf("       YOUR TURN\n");
+            printf("========================\n");
 
-                printf("\n============================\n");
-                printf("        GAME OVER!\n");
-                printf("============================\n");
+            printf("Current rank: %s\n",
+                   rankName(game.currentRank));
 
-                printf("%s WINS BLUFF MASTER!\n",
-                       players[possibleWinner].name);
-
-                break;
-            }
-
-            // Bluff was caught: player collected pile
-            printf("\nThe game continues!\n");
-            continue;
-        }
-
-        // STEP 3: Nobody challenged the final play
-        printf("\n============================\n");
-        printf("        GAME OVER!\n");
-        printf("============================\n");
-
-        printf("%s WINS BLUFF MASTER!!! CONGRATLUATIONS, YOU ARE THE ULTIMATE BLUFF MASTER!!\n",
-               players[possibleWinner].name);
-
-        break;
-    }
-
-    // STEP 4: Start a new round when necessary
-    if (game.currentRank == 0) {
-        startRound(&game, players);
-    }
-
-    // STEP 5: HUMAN TURN
-    if (game.currentPlayer == 0) {
-
-        printf("\n========================\n");
-        printf("       YOUR TURN\n");
-        printf("========================\n");
-
-        printf("Current rank: %s\n",
-               rankName(game.currentRank));
-
-        printf("Cards in pile: %d\n",
-               game.pileCount);
-
-        if (game.lastPlayer == -1) {
+            printf("Cards in pile: %d\n",
+                   game.pileCount);
 
             playCards(&game, players);
 
-        } else {
+            // Remove leftover newline from scanf
+            int ch;
 
-            int choice;
-
-            printf("\n1. Play cards\n");
-            printf("2. Call BLUFF on %s\n",
-                   players[game.lastPlayer].name);
-
-            printf("Your choice: ");
-
-            if (scanf("%d", &choice) != 1) {
-
-                int ch;
-                while ((ch = getchar()) != '\n' &&
-                       ch != EOF) {
-                }
-
-                printf("Invalid input. Enter 1 or 2.\n");
-                continue;
+            while ((ch = getchar()) != '\n' &&
+                   ch != EOF) {
             }
 
-            if (choice == 1) {
-                playCards(&game, players);
-            } else if (choice == 2) {
-                callBluff(&game, players, 0);
-            } else {
-                printf("Please choose 1 or 2.\n");
+            if (ch == EOF) {
+                return 0;
             }
-        }
-    }
-
-    // STEP 6: COMPUTER TURN
-    else {
-
-        int computer = game.currentPlayer;
-
-        if (shouldCallBluff(&game, computer)) {
-
-            callBluff(&game, players, computer);
 
         } else {
 
+            // COMPUTER TURN
             computerPlay(&game, players);
         }
+
+        // Safety check
+        if (game.lastPlayer != played ||
+            game.currentPlayer == played) {
+
+            printf("ERROR: Invalid game state.\n");
+            return 1;
+        }
+
+        // Everyone can now challenge
+        int challenger = challengeWindow(&game);
+
+        if (challenger != -1) {
+            callBluff(&game, players, challenger);
+        }
+
+        // Check for a winner AFTER the challenge
+        if (players[played].cardCount == 0) {
+
+            printf("\n============================\n");
+            printf("        GAME OVER!\n");
+            printf("============================\n");
+
+            printf("%s WINS BLUFF MASTER!!!\n",
+                   players[played].name);
+
+            printf("CONGRATULATIONS %s, YOU ARE THE "
+                   "ULTIMATE BLUFF MASTER!!\n",
+                   players[played].name);
+
+            break;
+        }
     }
+
+    return 0;
 }
-
-
-return 0;
-}
-
