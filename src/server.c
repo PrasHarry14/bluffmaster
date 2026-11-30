@@ -45,6 +45,70 @@ int sendAll(int client, const char *data, size_t length) {
 
     return 1;
 }
+void serveFile(int client, const char *path,
+               const char *contentType) {
+
+    FILE *file = fopen(path, "rb");
+
+    if (file == NULL) {
+        const char *error =
+            "HTTP/1.1 404 Not Found\r\n"
+            "Content-Length: 0\r\n"
+            "Connection: close\r\n\r\n";
+
+        sendAll(client, error, strlen(error));
+        return;
+    }
+
+    if (fseek(file, 0, SEEK_END) != 0) {
+        fclose(file);
+        return;
+    }
+
+    long fileSize = ftell(file);
+
+    if (fileSize < 0) {
+        fclose(file);
+        return;
+    }
+
+    rewind(file);
+
+    char header[512];
+
+    int length = snprintf(
+        header,
+        sizeof(header),
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Type: %s\r\n"
+        "Content-Length: %ld\r\n"
+        "Connection: close\r\n\r\n",
+        contentType,
+        fileSize
+    );
+
+    if (length <= 0 ||
+        (size_t)length >= sizeof(header)) {
+        fclose(file);
+        return;
+    }
+
+    if (!sendAll(client, header, (size_t)length)) {
+        fclose(file);
+        return;
+    }
+
+    char data[4096];
+    size_t bytes;
+
+    while ((bytes = fread(data, 1, sizeof(data), file)) > 0) {
+        if (!sendAll(client, data, bytes)) {
+            break;
+        }
+    }
+
+    fclose(file);
+}
 
 
 int main(void) {
@@ -213,51 +277,60 @@ int main(void) {
 
         printf("Browser request received!\n");
 
+        // STEP 8: Determine which file the browser wants.
 
-        // STEP 8: Create an HTTP response.
+char method[16];
+char path[256];
 
-        const char *body =
-            "<html>"
-            "<head><title>BLUFFMASTER</title></head>"
-            "<body style='background:#0b1c15;"
-            "color:#edc46b;text-align:center;"
-            "padding-top:100px;font-family:Arial;'>"
-            "<h1>BLUFFMASTER</h1>"
-            "<h2>C Backend Connected Successfully!</h2>"
-            "<p>Powered by native C sockets.</p>"
-            "</body>"
-            "</html>";
+if (sscanf(buffer, "%15s %255s", method, path) == 2) {
+    // Remove URL query parameters.
+char *query = strchr(path, '?');
 
-        char response[BUFFER_SIZE];
+if (query != NULL) {
+    *query = '\0';
+}
 
-        int length = snprintf(
-            response,
-            sizeof(response),
-            "HTTP/1.1 200 OK\r\n"
-            "Content-Type: text/html; charset=UTF-8\r\n"
-            "Content-Length: %zu\r\n"
-            "Connection: close\r\n"
-            "\r\n"
-            "%s",
-            strlen(body),
-            body
-        );
+    if (strcmp(method, "GET") != 0) {
 
+        const char *error =
+            "HTTP/1.1 405 Method Not Allowed\r\n"
+            "Allow: GET\r\n"
+            "Content-Length: 0\r\n"
+            "Connection: close\r\n\r\n";
 
-        // STEP 9: Send the response.
+        sendAll(clientSocket, error, strlen(error));
 
-        if (length > 0 &&
-            (size_t)length < sizeof(response)) {
+    } else if (strcmp(path, "/") == 0 ||
+               strcmp(path, "/index.html") == 0) {
 
-            sendAll(
-                clientSocket,
-                response,
-                (size_t)length
-            );
-        }
+        serveFile(clientSocket,
+                  "public/index.html",
+                  "text/html; charset=UTF-8");
 
+    } else if (strcmp(path, "/style.css") == 0) {
 
-        // STEP 10: Close the client connection.
+        serveFile(clientSocket,
+                  "public/style.css",
+                  "text/css");
+
+    } else if (strcmp(path, "/script.js") == 0) {
+
+        serveFile(clientSocket,
+                  "public/script.js",
+                  "application/javascript");
+
+    } else {
+
+        const char *error =
+            "HTTP/1.1 404 Not Found\r\n"
+            "Content-Length: 0\r\n"
+            "Connection: close\r\n\r\n";
+
+        sendAll(clientSocket, error, strlen(error));
+    }
+}
+
+        // STEP 9: Close the client connection.
 
         close(clientSocket);
     }
