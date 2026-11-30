@@ -1,0 +1,419 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>BLUFFMASTER</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+
+    <!-- ============================== -->
+    <!-- MAIN MENU                      -->
+    <!-- ============================== -->
+
+    <section id="main-menu" class="screen">
+
+        <div class="corner top-left">♠</div>
+        <div class="corner top-right">♥</div>
+        <div class="corner bottom-left">♦</div>
+        <div class="corner bottom-right">♣</div>
+
+        <div class="menu-content">
+
+            <div class="suit-symbols">
+                ♠ <span>♥</span> ♣ <span>♦</span>
+            </div>
+
+            <h1 class="game-title">BLUFFMASTER</h1>
+
+            <div class="gold-divider"></div>
+
+            <div class="menu-buttons">
+
+                <button id="start-button" class="gold-button">
+                    PLAY
+                </button>
+
+                <button id="rules-button" class="outline-button">
+                    HOW TO PLAY
+                </button>
+
+            </div>
+
+            <p class="menu-footer">
+                4 PLAYERS · 52 CARDS · ONE WINNER
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <!-- ============================== -->
+    <!-- HOW TO PLAY                    -->
+    <!-- ============================== -->
+
+    <section id="rules-screen" class="screen" hidden>
+
+        <div class="rules-container">
+
+            <h1>HOW TO PLAY</h1>
+
+            <div class="gold-divider"></div>
+
+            <article class="rule">
+                <h2>01 — The Deal</h2>
+
+                <p>
+                    A standard deck of 52 cards is shuffled
+                    and distributed equally among four players:
+                    YOU, HARVEY, MIKE and JOE.
+                    Each player receives 13 cards.
+                </p>
+            </article>
+
+            <article class="rule">
+                <h2>02 — Choose a Rank</h2>
+
+                <p>
+                    The player starting a round chooses a rank,
+                    from Ace to King. Every player must claim
+                    to play that rank until the round ends.
+                </p>
+            </article>
+
+            <article class="rule">
+                <h2>03 — Play Your Cards</h2>
+
+                <p>
+                    Select between one and four cards from
+                    your hand and play them face down.
+                    You can tell the truth or bluff.
+                </p>
+            </article>
+
+            <article class="rule">
+                <h2>04 — Call Bluff</h2>
+
+                <p>
+                    After every play, the other three players
+                    have up to five seconds to call bluff.
+                    The first player to challenge gets priority.
+                </p>
+            </article>
+
+            <article class="rule">
+                <h2>05 — Challenge Results</h2>
+
+                <p>
+                    Only the cards from the latest play are revealed.
+                    If the accused player lied, they collect
+                    the entire pile.
+                </p>
+
+                <p>
+                    If the accused player was truthful,
+                    the challenger collects the entire pile.
+                    The winner of the challenge starts the next
+                    round and chooses a new rank.
+                </p>
+            </article>
+
+            <article class="rule">
+                <h2>06 — Winning the Game</h2>
+
+                <p>
+                    Empty your hand and survive the final
+                    challenge window to win BLUFFMASTER.
+                    If you are caught bluffing, the game continues.
+                </p>
+            </article>
+
+            <article class="rule">
+
+                <h2>07 — Player Colours</h2>
+
+                <div class="legend">
+                    <p><span class="dot grey"></span> Waiting</p>
+                    <p><span class="dot gold"></span> Active turn</p>
+                    <p><span class="dot red"></span> Calling bluff</p>
+                    <p><span class="dot orange"></span> Caught bluffing</p>
+                    <p><span class="dot green"></span> Challenge won</p>
+                    <p><span class="dot blue"></span> One card remaining</p>
+                </div>
+
+            </article>
+
+            <button id="rules-back-button" class="outline-button">
+                BACK TO MENU
+            </button>
+
+        </div>
+
+    </section>
+
+
+    <!-- ============================== -->
+    <!-- CASINO TABLE                   -->
+    <!-- ============================== -->
+
+    <section id="game-screen" class="screen" hidden>
+
+        <!-- Header -->
+
+        <header class="game-header">
+
+            <h1>BLUFFMASTER</h1>
+
+            <div id="round-number">ROUND 01</div>
+
+            <button id="exit-button" class="outline-button">
+                EXIT GAME
+            </button>
+
+        </header>
+
+
+        <!-- Gameplay announcements -->
+
+        <div id="announcement" class="announcement"
+             role="status" aria-live="polite">
+            YOUR TURN
+        </div>
+
+
+        <!-- Casino table -->
+
+        <main class="casino-arena">
+
+            <div class="casino-table">
+
+                <div class="table-inner-border"></div>
+
+            </div>
+
+
+            <!-- HARVEY -->
+
+            <div class="player-seat harvey-seat">
+
+                <div id="harvey" class="player-circle">
+                    HARVEY
+                </div>
+
+                <div id="harvey-count" class="card-count">
+                    13 cards
+                </div>
+
+                <div id="harvey-status" class="player-status"></div>
+
+            </div>
+
+
+            <!-- MIKE -->
+
+            <div class="player-seat mike-seat">
+
+                <div id="mike" class="player-circle">
+                    MIKE
+                </div>
+
+                <div id="mike-count" class="card-count">
+                    13 cards
+                </div>
+
+                <div id="mike-status" class="player-status"></div>
+
+            </div>
+
+
+            <!-- JOE -->
+
+            <div class="player-seat joe-seat">
+
+                <div id="joe" class="player-circle">
+                    JOE
+                </div>
+
+                <div id="joe-count" class="card-count">
+                    13 cards
+                </div>
+
+                <div id="joe-status" class="player-status"></div>
+
+            </div>
+
+
+            <!-- Centre of the table -->
+
+            <div class="table-centre">
+
+                <p class="rank-label">CURRENT RANK</p>
+
+                <h2 id="current-rank">—</h2>
+
+                <div id="card-pile" class="card-pile" hidden>
+
+                    <div class="card-back"></div>
+                    <div class="card-back"></div>
+                    <div class="card-back">♠</div>
+
+                </div>
+
+                <p id="pile-count">0 cards in pile</p>
+
+                <div id="revealed-cards"></div>
+
+            </div>
+
+
+            <!-- YOU -->
+
+            <div class="player-seat you-seat">
+
+                <div id="you" class="player-circle active">
+                    YOU
+                </div>
+
+                <div id="your-count" class="card-count">
+                    13 cards
+                </div>
+
+                <div id="your-status" class="player-status"></div>
+
+            </div>
+
+        </main>
+
+
+        <!-- Challenge countdown -->
+
+        <div id="challenge-timer" class="challenge-timer" hidden>
+
+            <p id="timer-text">5.0 seconds remaining</p>
+
+            <div class="timer-track">
+                <div id="timer-bar"></div>
+            </div>
+
+        </div>
+
+
+        <!-- Your hand -->
+
+        <div class="hand-container">
+
+            <h3>YOUR HAND</h3>
+
+            <div id="player-hand" class="player-hand">
+
+                <!-- JavaScript will generate cards here -->
+
+            </div>
+
+        </div>
+
+
+        <!-- Gameplay buttons -->
+
+        <div class="game-actions">
+
+            <button id="play-cards-button"
+                    class="gold-button" disabled>
+                PLAY CARDS
+            </button>
+
+            <button id="bluff-button"
+                    class="bluff-button" disabled>
+                CALL BLUFF
+            </button>
+
+        </div>
+
+
+        <!-- Game activity log -->
+
+        <div class="activity-container">
+
+            <h3>GAME ACTIVITY</h3>
+
+            <div id="activity-log" role="log">
+                Waiting for the game to begin...
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- ============================== -->
+    <!-- RANK SELECTION                 -->
+    <!-- ============================== -->
+
+    <dialog id="rank-modal" class="modal">
+
+        <div class="modal-content">
+
+            <h2>CHOOSE A RANK</h2>
+
+            <p>You are starting the next round.</p>
+
+            <div id="rank-options" class="rank-options">
+
+                <button data-rank="1">A</button>
+                <button data-rank="2">2</button>
+                <button data-rank="3">3</button>
+                <button data-rank="4">4</button>
+                <button data-rank="5">5</button>
+                <button data-rank="6">6</button>
+                <button data-rank="7">7</button>
+                <button data-rank="8">8</button>
+                <button data-rank="9">9</button>
+                <button data-rank="10">10</button>
+                <button data-rank="11">J</button>
+                <button data-rank="12">Q</button>
+                <button data-rank="13">K</button>
+
+            </div>
+
+        </div>
+
+    </dialog>
+
+
+    <!-- ============================== -->
+    <!-- GAME OVER SCREEN               -->
+    <!-- ============================== -->
+
+    <dialog id="game-over-modal" class="modal">
+
+        <div class="modal-content">
+
+            <div class="winner-crown">♛</div>
+
+            <h1 id="winner-title">YOU WIN!</h1>
+
+            <p id="winner-message"></p>
+
+            <button id="play-again-button" class="gold-button">
+                PLAY AGAIN
+            </button>
+
+            <button id="menu-button" class="outline-button">
+                MAIN MENU
+            </button>
+
+        </div>
+
+    </dialog>
+
+</body>
+
+</html>

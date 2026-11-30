@@ -1,4 +1,6 @@
 /bluffmaster
+/test_game
+/server
 *.o
 .DS_Store
 *.swp

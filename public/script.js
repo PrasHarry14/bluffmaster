@@ -1,0 +1,1031 @@
+
+// =========================================
+// BLUFFMASTER - JAVASCRIPT
+// =========================================
+
+
+// =========================================
+// 1. HTML ELEMENTS
+// =========================================
+
+const mainMenu = document.getElementById("main-menu");
+const rulesScreen = document.getElementById("rules-screen");
+const gameScreen = document.getElementById("game-screen");
+
+const startButton = document.getElementById("start-button");
+const rulesButton = document.getElementById("rules-button");
+const rulesBackButton = document.getElementById("rules-back-button");
+const exitButton = document.getElementById("exit-button");
+
+const playerHand = document.getElementById("player-hand");
+const playButton = document.getElementById("play-cards-button");
+const bluffButton = document.getElementById("bluff-button");
+
+const announcement = document.getElementById("announcement");
+const currentRank = document.getElementById("current-rank");
+const pileCount = document.getElementById("pile-count");
+const cardPile = document.getElementById("card-pile");
+
+const rankModal = document.getElementById("rank-modal");
+const gameOverModal = document.getElementById("game-over-modal");
+
+const activityLog = document.getElementById("activity-log");
+
+const challengeTimer = document.getElementById("challenge-timer");
+const timerText = document.getElementById("timer-text");
+const timerBar = document.getElementById("timer-bar");
+
+
+// =========================================
+// 2. TEMPORARY GAME STATE
+// =========================================
+
+let hand = [];
+let selectedCards = [];
+
+let round = 1;
+let pile = 0;
+let chosenRank = 0;
+
+let activePlayer = "you";
+let challengeActive = false;
+let gameFinished = false;
+
+let countdown = null;
+
+const players = ["you", "harvey", "mike", "joe"];
+
+const playerCounts = {
+    you: 13,
+    harvey: 13,
+    mike: 13,
+    joe: 13
+};
+
+const ranks = [
+    "A", "2", "3", "4", "5", "6", "7",
+    "8", "9", "10", "J", "Q", "K"
+];
+
+const rankNames = [
+    "Ace", "2", "3", "4", "5", "6", "7",
+    "8", "9", "10", "Jack", "Queen", "King"
+];
+
+const suits = ["♥", "♦", "♣", "♠"];
+
+
+// =========================================
+// 3. SCREEN NAVIGATION
+// =========================================
+
+function showScreen(screen) {
+
+    mainMenu.hidden = true;
+    rulesScreen.hidden = true;
+    gameScreen.hidden = true;
+
+    screen.hidden = false;
+
+    window.scrollTo(0, 0);
+}
+
+startButton.addEventListener("click", startGame);
+
+rulesButton.addEventListener("click", function () {
+    showScreen(rulesScreen);
+});
+
+rulesBackButton.addEventListener("click", function () {
+    showScreen(mainMenu);
+});
+
+exitButton.addEventListener("click", function () {
+
+    const confirmed = confirm(
+        "Are you sure you want to exit the game?"
+    );
+
+    if (confirmed) {
+        returnToMenu();
+    }
+});
+
+function returnToMenu() {
+
+    stopCountdown();
+
+    if (rankModal.open) {
+        rankModal.close();
+    }
+
+    if (gameOverModal.open) {
+        gameOverModal.close();
+    }
+
+    showScreen(mainMenu);
+}
+
+
+// =========================================
+// 4. TEMPORARY DECK GENERATION
+// =========================================
+
+// This will later be handled by C.
+
+function createDeck() {
+
+    let deck = [];
+
+    for (let suit of suits) {
+
+        for (let rank of ranks) {
+
+            deck.push({
+                rank: rank,
+                suit: suit
+            });
+        }
+    }
+
+    return deck;
+}
+
+
+// Fisher-Yates shuffle
+
+function shuffleDeck(deck) {
+
+    for (let i = deck.length - 1; i > 0; i--) {
+
+        let j = Math.floor(Math.random() * (i + 1));
+
+        let temp = deck[i];
+
+        deck[i] = deck[j];
+        deck[j] = temp;
+    }
+
+    return deck;
+}
+
+
+// =========================================
+// 5. START A NEW GAME
+// =========================================
+
+function startGame() {
+
+    stopCountdown();
+
+    if (gameOverModal.open) {
+        gameOverModal.close();
+    }
+
+    let deck = createDeck();
+
+    shuffleDeck(deck);
+
+    // Take 13 cards for the frontend preview.
+    hand = deck.slice(0, 13);
+
+    selectedCards = [];
+
+    round = 1;
+    pile = 0;
+    chosenRank = 0;
+
+    activePlayer = "you";
+    challengeActive = false;
+    gameFinished = false;
+
+    for (let player of players) {
+        playerCounts[player] = 13;
+    }
+
+    document.getElementById("round-number").textContent =
+        "ROUND 01";
+
+    document.getElementById("revealed-cards").innerHTML = "";
+
+    currentRank.textContent = "—";
+
+    activityLog.innerHTML = "";
+
+    showScreen(gameScreen);
+
+    updatePlayerCounts();
+    updatePile();
+    renderHand();
+
+    setActivePlayer("you");
+
+    setAnnouncement("CHOOSE A RANK");
+
+    addActivity("A new game has started.");
+
+    addActivity("You received 13 cards.");
+
+    rankModal.showModal();
+}
+
+
+// =========================================
+// 6. RANK SELECTION
+// =========================================
+
+const rankButtons = document.querySelectorAll(
+    "#rank-options button"
+);
+
+rankButtons.forEach(function (button) {
+
+    button.addEventListener("click", function () {
+
+        chosenRank = Number(button.dataset.rank);
+
+        currentRank.textContent =
+            rankNames[chosenRank - 1].toUpperCase();
+
+        rankModal.close();
+
+        setAnnouncement("YOUR TURN");
+
+        addActivity(
+            "You selected " + rankNames[chosenRank - 1] + "."
+        );
+
+        updateButtons();
+    });
+});
+
+
+// Prevent Escape from skipping rank selection.
+
+rankModal.addEventListener("cancel", function (event) {
+    event.preventDefault();
+});
+
+
+// =========================================
+// 7. CREATE PLAYING CARDS
+// =========================================
+
+function createCardElement(card, index) {
+
+    const cardElement = document.createElement("button");
+
+    cardElement.classList.add("playing-card");
+
+    if (card.suit === "♥" || card.suit === "♦") {
+        cardElement.classList.add("red");
+    }
+
+    cardElement.innerHTML = `
+        <span class="card-top">
+            ${card.rank}
+        </span>
+
+        <span class="card-suit">
+            ${card.suit}
+        </span>
+
+        <span class="card-bottom">
+            ${card.rank}
+        </span>
+    `;
+
+    cardElement.setAttribute(
+        "aria-label",
+        card.rank + " " + card.suit
+    );
+
+    cardElement.setAttribute(
+        "aria-pressed",
+        selectedCards.includes(index)
+    );
+
+    if (selectedCards.includes(index)) {
+        cardElement.classList.add("selected");
+    }
+
+    cardElement.addEventListener("click", function () {
+        selectCard(index);
+    });
+
+    return cardElement;
+}
+
+
+// =========================================
+// 8. DISPLAY YOUR HAND
+// =========================================
+
+function renderHand() {
+
+    playerHand.innerHTML = "";
+
+    for (let i = 0; i < hand.length; i++) {
+
+        let cardElement = createCardElement(hand[i], i);
+
+        playerHand.appendChild(cardElement);
+    }
+
+    updateButtons();
+}
+
+
+// =========================================
+// 9. SELECT AND DESELECT CARDS
+// =========================================
+
+function selectCard(index) {
+
+    if (
+        activePlayer !== "you" ||
+        challengeActive ||
+        gameFinished ||
+        chosenRank === 0
+    ) {
+        return;
+    }
+
+    if (selectedCards.includes(index)) {
+
+        selectedCards = selectedCards.filter(
+            cardIndex => cardIndex !== index
+        );
+
+    } else {
+
+        if (selectedCards.length >= 4) {
+
+            setAnnouncement("SELECT A MAXIMUM OF 4 CARDS");
+
+            return;
+        }
+
+        selectedCards.push(index);
+    }
+
+    renderHand();
+}
+
+
+// =========================================
+// 10. UPDATE BUTTONS
+// =========================================
+
+function updateButtons() {
+
+    playButton.disabled =
+        selectedCards.length === 0 ||
+        activePlayer !== "you" ||
+        challengeActive ||
+        gameFinished ||
+        chosenRank === 0;
+
+    if (selectedCards.length === 0) {
+
+        playButton.textContent = "PLAY CARDS";
+
+    } else if (selectedCards.length === 1) {
+
+        playButton.textContent = "PLAY 1 CARD";
+
+    } else {
+
+        playButton.textContent =
+            "PLAY " + selectedCards.length + " CARDS";
+    }
+
+    // Enabled only during a real opponent's challenge
+    // window after we connect the C backend.
+
+    bluffButton.disabled = true;
+}
+
+
+// =========================================
+// 11. PLAY SELECTED CARDS
+// =========================================
+
+playButton.addEventListener("click", playCards);
+
+function playCards() {
+
+    if (playButton.disabled) {
+        return;
+    }
+
+    const numberPlayed = selectedCards.length;
+    const handElements = playerHand.children;
+
+const destination = cardPile.hidden
+    ? document.querySelector(".table-centre")
+    : cardPile;
+
+selectedCards.forEach(function (index, position) {
+
+    animateCardMovement(
+        handElements[index],
+        destination,
+        position * 120
+    );
+
+});
+
+    // Remove selected cards from the hand.
+
+    hand = hand.filter(function (card, index) {
+
+        return !selectedCards.includes(index);
+    });
+
+    pile += numberPlayed;
+
+    selectedCards = [];
+
+    playerCounts.you = hand.length;
+
+    updatePlayerCounts();
+    updatePile();
+
+    challengeActive = true;
+
+    renderHand();
+
+    setAnnouncement(
+        "YOU PLAYED " + numberPlayed +
+        (numberPlayed === 1 ? " CARD" : " CARDS")
+    );
+
+    addActivity(
+        "You claimed " + numberPlayed + " × " +
+        rankNames[chosenRank - 1] + "."
+    );
+
+    if (hand.length === 0) {
+
+        setAnnouncement(
+            "FINAL CHALLENGE WINDOW!",
+            "final-card"
+        );
+    }
+
+    startCountdown(function () {
+
+        // Temporary preview only.
+        // No actual bot decisions are made yet.
+
+        if (hand.length === 0) {
+
+            showWinner("you");
+
+        } else {
+
+            setActivePlayer("harvey");
+
+            setAnnouncement("HARVEY'S TURN");
+
+            addActivity(
+                "Frontend preview paused. Backend required."
+            );
+        }
+    });
+}
+
+
+// =========================================
+// 12. UPDATE THE CARD PILE
+// =========================================
+
+function updatePile() {
+
+    pileCount.textContent =
+        pile + (pile === 1 ? " card in pile" : " cards in pile");
+
+    cardPile.hidden = pile === 0;
+}
+
+
+// =========================================
+// 13. UPDATE PLAYER CARD COUNTS
+// =========================================
+
+function updatePlayerCounts() {
+
+    for (let player of players) {
+
+        const countID = player === "you"
+            ? "your-count"
+            : player + "-count";
+
+        const countElement = document.getElementById(countID);
+
+        const circle = document.getElementById(player);
+
+        let count = playerCounts[player];
+
+        countElement.textContent =
+            count + (count === 1 ? " card left" : " cards");
+
+        circle.classList.toggle("one-card", count === 1);
+
+        countElement.style.color =
+            count === 1 ? "#38a5ff" : "";
+    }
+}
+
+
+// =========================================
+// 14. PLAYER ANIMATIONS
+// =========================================
+
+function setPlayerState(player, state, statusText = "") {
+
+    const circle = document.getElementById(player);
+
+    const statusID = player === "you"
+        ? "your-status"
+        : player + "-status";
+
+    const statusElement = document.getElementById(statusID);
+
+    circle.classList.remove(
+        "active",
+        "calling",
+        "caught",
+        "success",
+        "winner"
+    );
+
+    if (state !== "waiting") {
+        circle.classList.add(state);
+    }
+
+    circle.classList.toggle(
+        "one-card",
+        playerCounts[player] === 1
+    );
+
+    statusElement.textContent = statusText;
+}
+
+
+function setActivePlayer(player) {
+
+    activePlayer = player;
+
+    for (let name of players) {
+
+        if (name === player) {
+
+            setPlayerState(name, "active", "PLAYING");
+
+        } else {
+
+            setPlayerState(name, "waiting");
+        }
+    }
+
+    updateButtons();
+}
+
+
+// =========================================
+// 15. GAME ANNOUNCEMENTS
+// =========================================
+
+function setAnnouncement(message, state = "") {
+
+    announcement.className = "announcement";
+
+    if (state !== "") {
+        announcement.classList.add(state);
+    }
+
+    announcement.textContent = message;
+}
+
+
+// =========================================
+// 16. FIVE-SECOND COUNTDOWN
+// =========================================
+
+function startCountdown(onComplete) {
+
+    stopCountdown();
+
+    challengeActive = true;
+
+    challengeTimer.hidden = false;
+
+    timerBar.style.width = "100%";
+
+    timerText.textContent = "5.0 seconds remaining";
+
+    const deadline = performance.now() + 5000;
+
+    updateButtons();
+
+    countdown = setInterval(function () {
+
+        const remaining = Math.max(
+            0,
+            deadline - performance.now()
+        );
+
+        timerText.textContent =
+            (remaining / 1000).toFixed(1) +
+            " seconds remaining";
+
+        timerBar.style.width =
+            (remaining / 5000) * 100 + "%";
+
+        if (remaining <= 0) {
+
+            stopCountdown();
+
+            onComplete();
+        }
+
+    }, 100);
+}
+
+
+function stopCountdown() {
+
+    clearInterval(countdown);
+
+    countdown = null;
+
+    challengeActive = false;
+
+    challengeTimer.hidden = true;
+
+    updateButtons();
+}
+
+
+// =========================================
+// 17. GAME ACTIVITY LOG
+// =========================================
+
+function addActivity(message) {
+
+    const entry = document.createElement("p");
+
+    entry.textContent = message;
+
+    activityLog.appendChild(entry);
+
+    activityLog.scrollTop = activityLog.scrollHeight;
+}
+
+
+// =========================================
+// 18. GAME OVER
+// =========================================
+
+function showWinner(player) {
+
+    gameFinished = true;
+
+    stopCountdown();
+
+    setPlayerState(player, "winner", "WINNER");
+
+    const name = player.toUpperCase();
+
+    document.getElementById("winner-title").textContent =
+        player === "you" ? "YOU WIN!" : name + " WINS!";
+
+    document.getElementById("winner-message").textContent =
+        name + " wins BLUFFMASTER!";
+
+    setAnnouncement(name + " WINS BLUFFMASTER!");
+
+    addActivity(name + " won the game.");
+
+    gameOverModal.showModal();
+    launchConfetti();
+}
+
+
+document.getElementById("play-again-button")
+    .addEventListener("click", startGame);
+
+document.getElementById("menu-button")
+    .addEventListener("click", returnToMenu);
+
+
+// =========================================
+// 19. TEMPORARY ANIMATION TESTING
+// =========================================
+
+// These functions are for browser console testing.
+// They will be removed after backend integration.
+
+window.testBluff = function () {
+
+    setPlayerState("harvey", "calling", "BLUFF!");
+
+    setAnnouncement("HARVEY CALLED BLUFF!", "calling");
+};
+
+
+window.testCaught = function () {
+
+    setPlayerState("mike", "caught", "CAUGHT BLUFFING");
+
+    setAnnouncement("MIKE WAS CAUGHT BLUFFING!", "caught");
+};
+
+
+window.testChallengeWon = function () {
+
+    setPlayerState("harvey", "success", "CHALLENGE WON");
+
+    setAnnouncement("HARVEY WINS THE CHALLENGE!", "success");
+};
+
+
+window.testOneCard = function () {
+
+    playerCounts.joe = 1;
+
+    updatePlayerCounts();
+
+    setAnnouncement("JOE HAS ONE CARD LEFT!", "final-card");
+};
+
+
+window.testWinner = function () {
+
+    showWinner("joe");
+};
+
+
+window.testTurn = function () {
+
+    setActivePlayer("mike");
+
+    setAnnouncement("MIKE'S TURN");
+};
+
+// =========================================
+// 20. CARD MOVEMENT ANIMATION
+// =========================================
+
+function animateCardMovement(from, to, delay = 0) {
+
+    if (window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches) {
+        return Promise.resolve();
+    }
+
+    const start = from.getBoundingClientRect();
+    const end = to.getBoundingClientRect();
+
+    const card = document.createElement("div");
+
+    card.className = "flying-card";
+    card.textContent = "♠";
+
+    const startX = start.left + start.width / 2 - 32.5;
+    const startY = start.top + start.height / 2 - 47.5;
+
+    const endX = end.left + end.width / 2 - 32.5;
+    const endY = end.top + end.height / 2 - 47.5;
+
+    card.style.left = startX + "px";
+    card.style.top = startY + "px";
+
+    document.body.appendChild(card);
+
+    const animation = card.animate([
+
+        {
+            transform: "translate(0, 0) rotate(0deg)",
+            opacity: 1
+        },
+
+        {
+            transform: `
+                translate(
+                    ${endX - startX}px,
+                    ${endY - startY}px
+                )
+                rotate(12deg)
+                scale(0.85)
+            `,
+            opacity: 1
+        }
+
+    ], {
+        duration: 600,
+        delay: delay,
+        easing: "ease-in-out",
+        fill: "both"
+    });
+
+    return animation.finished
+        .catch(() => {})
+        .finally(() => card.remove());
+}
+
+// =========================================
+// 21. REVEAL PLAYED CARDS
+// =========================================
+
+function revealCards(cards) {
+
+    const container = document.getElementById(
+        "revealed-cards"
+    );
+
+    container.innerHTML = "";
+
+    cards.forEach(function (card, index) {
+
+        const element = document.createElement("div");
+
+        element.className = "reveal-card";
+
+        const redSuit =
+            card.suit === "♥" || card.suit === "♦";
+
+        element.innerHTML = `
+            <div class="flip-inner">
+
+                <div class="flip-back">
+                    ♠
+                </div>
+
+                <div class="flip-front ${redSuit ? "red" : ""}">
+                    ${card.rank}${card.suit}
+                </div>
+
+            </div>
+        `;
+
+        container.appendChild(element);
+
+        setTimeout(function () {
+
+            element.classList.add("flipped");
+
+        }, 150 + index * 200);
+    });
+}
+
+
+function clearRevealedCards() {
+
+    document.getElementById(
+        "revealed-cards"
+    ).innerHTML = "";
+}
+
+// =========================================
+// 22. PILE COLLECTION ANIMATION
+// =========================================
+
+async function animatePileCollection(loser) {
+
+    const target = document.getElementById(loser);
+
+    if (!target || pile === 0) {
+        return;
+    }
+
+    clearRevealedCards();
+
+    const animations = [];
+
+    // Limit the number of animated cards
+    // to maintain smooth performance.
+
+    const visibleCards = Math.min(pile, 12);
+
+    for (let i = 0; i < visibleCards; i++) {
+
+        animations.push(
+            animateCardMovement(
+                cardPile,
+                target,
+                i * 70
+            )
+        );
+    }
+
+    await Promise.all(animations);
+}
+
+// =========================================
+// 23. VICTORY CONFETTI
+// =========================================
+
+function launchConfetti() {
+
+    if (window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches) {
+        return;
+    }
+
+    const colours = [
+        "#edc46b",
+        "#ffffff",
+        "#49dc8b",
+        "#38a5ff",
+        "#ff944d"
+    ];
+
+    for (let i = 0; i < 100; i++) {
+
+        const piece = document.createElement("div");
+
+        piece.className = "confetti";
+
+        piece.style.left =
+            Math.random() * 100 + "vw";
+
+        piece.style.background =
+            colours[
+                Math.floor(Math.random() * colours.length)
+            ];
+
+        piece.style.animationDelay =
+            Math.random() * 0.8 + "s";
+
+        piece.style.animationDuration =
+            2 + Math.random() * 2 + "s";
+
+        document.body.appendChild(piece);
+
+        setTimeout(function () {
+
+            piece.remove();
+
+        }, 5000);
+    }
+}
+
+// =========================================
+// 24. ADVANCED ANIMATION TESTS
+// =========================================
+
+window.testReveal = function () {
+
+    setPlayerState("harvey", "calling", "BLUFF!");
+
+    setAnnouncement(
+        "HARVEY CALLED BLUFF!",
+        "calling"
+    );
+
+    revealCards([
+        { rank: "Q", suit: "♦" },
+        { rank: "7", suit: "♣" },
+        { rank: "Q", suit: "♠" }
+    ]);
+};
+
+
+window.testCollection = async function () {
+
+    if (pile === 0) {
+
+        console.log("Play some cards first.");
+
+        return;
+    }
+
+    setPlayerState("mike", "caught", "CAUGHT BLUFFING");
+
+    setAnnouncement(
+        "MIKE COLLECTS THE PILE!",
+        "caught"
+    );
+
+    await animatePileCollection("mike");
+
+    // Visual demonstration only.
+    // The actual transfer will be handled by C.
+};
+
+
+window.testConfetti = function () {
+
+    launchConfetti();
+};
+
+
+window.testClearReveal = function () {
+
+    clearRevealedCards();
+};
