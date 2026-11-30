@@ -2,6 +2,7 @@
 #include <sys/select.h>
 #include <unistd.h>
 #include <errno.h>
+#include <termios.h>
 #include<stdio.h>
 #include<stdlib.h>
 #include<time.h>
@@ -486,6 +487,12 @@ static long long nowMs(void) {
     return (long long)t.tv_sec * 1000
            + t.tv_nsec / 1000000;
 }
+void clearPendingInput(void) {
+
+    if (isatty(STDIN_FILENO)) {
+        tcflush(STDIN_FILENO, TCIFLUSH);
+    }
+}
 
 int challengeWindow(Game *game) {
 
@@ -574,23 +581,120 @@ int challengeWindow(Game *game) {
         }
 
         // Human challenges before the fastest computer
-        if (nowMs() < deadline &&
-            accused != 0 &&
-            (line[0] == 'b' || line[0] == 'B') &&
-            line[1] == '\n') {
-
+        if (nowMs() < deadline && accused != 0 && (line[0] == 'b' || line[0] == 'B') && line[1] == '\n') {
+            clearPendingInput();
             return 0;
         }
     }
 
     if (firstBot != -1) {
-        printf("Computer calls BLUFF first!\n");
-    } else {
+
+    const char *names[] = {
+        "YOU", "HARVEY", "MIKE", "JOE"
+    };
+
+    printf("%s calls BLUFF first! (%.2f seconds)\n",
+           names[firstBot], botDelay / 1000.0);
+} else {
         printf("Nobody called BLUFF.\n");
     }
-
+    clearPendingInput();
     return firstBot;
 }
+
+
+int validateGame(Game *game, Player players[]) {
+
+    int seen[4][13] = {0};
+    int total = game->pileCount;
+
+    // Check that the pile size is valid
+    if (game->pileCount < 0 ||
+        game->pileCount > DECK_SIZE) {
+        printf("ERROR: Invalid pile size!\n");
+        return 0;
+    }
+
+    // STEP 1: Check every player's hand
+    for (int i = 0; i < PLAYERS; i++) {
+
+        if (players[i].cardCount < 0 ||
+            players[i].cardCount > MAX_HANDS) {
+            printf("ERROR: Invalid hand size!\n");
+            return 0;
+        }
+
+        total += players[i].cardCount;
+
+        for (int j = 0; j < players[i].cardCount; j++) {
+
+            Card card = players[i].hand[j];
+
+            if (card.rank < 1 || card.rank > 13 ||
+                card.suit < 0 || card.suit > 3) {
+
+                printf("ERROR: Invalid card!\n");
+                return 0;
+            }
+
+            seen[card.suit][card.rank - 1]++;
+        }
+    }
+
+    // STEP 2: Check every card in the pile
+    for (int i = 0; i < game->pileCount; i++) {
+
+        Card card = game->pile[i];
+
+        if (card.rank < 1 || card.rank > 13 ||
+            card.suit < 0 || card.suit > 3) {
+
+            printf("ERROR: Invalid card in pile!\n");
+            return 0;
+        }
+
+        seen[card.suit][card.rank - 1]++;
+    }
+
+    // STEP 3: Check the total number of cards
+    if (total != DECK_SIZE) {
+
+        printf("ERROR: Card count mismatch!\n");
+        printf("Expected: 52, Actual: %d\n", total);
+
+        return 0;
+    }
+
+    // STEP 4: Check for missing and duplicate cards
+    int valid = 1;
+
+    for (int suit = 0; suit < 4; suit++) {
+
+        for (int rank = 0; rank < 13; rank++) {
+
+            Card card = {rank + 1, suit};
+
+            if (seen[suit][rank] == 0) {
+
+                printf("ERROR: Missing card: ");
+                printCard(card);
+
+                valid = 0;
+            }
+
+            else if (seen[suit][rank] > 1) {
+
+                printf("ERROR: Duplicate card: ");
+                printCard(card);
+
+                valid = 0;
+            }
+        }
+    }
+
+    return valid;
+}
+
 
 
 
@@ -687,6 +791,12 @@ int main(void) {
             printf("ERROR: Invalid game state.\n");
             return 1;
         }
+        if (players[played].cardCount == 0) {
+            printf("\n!!! FINAL CARD ALERT !!!\n");
+            printf("%s has no cards remaining!\n",
+            players[played].name);
+            printf("This is the final chance to call BLUFF!\n");
+}
 
         // Everyone can now challenge
         int challenger = challengeWindow(&game);
@@ -694,6 +804,9 @@ int main(void) {
         if (challenger != -1) {
             callBluff(&game, players, challenger);
         }
+        // Verifies that no cards have been lost or created
+        if (validateGame(&game, players) == 0) {
+            return 1;}
 
         // Check for a winner AFTER the challenge
         if (players[played].cardCount == 0) {
