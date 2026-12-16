@@ -52,6 +52,10 @@ let challengeActive = false;
 let gameFinished = false;
 
 let countdown = null;
+let gamePolling = null;
+let serverState = null;
+let requestBusy = false;
+let gameSession = 0;
 
 const players = ["you", "harvey", "mike", "joe"];
 
@@ -113,7 +117,12 @@ exitButton.addEventListener("click", function () {
 
 function returnToMenu() {
 
+    gameSession++;
+
+    stopGamePolling();
     stopCountdown();
+
+    serverState = null;
 
     if (rankModal.open) {
         rankModal.close();
@@ -122,6 +131,8 @@ function returnToMenu() {
     if (gameOverModal.open) {
         gameOverModal.close();
     }
+
+    clearRevealedCards();
 
     showScreen(mainMenu);
 }
@@ -174,60 +185,65 @@ function shuffleDeck(deck) {
 // 5. START A NEW GAME
 // =========================================
 
-function startGame() {
 
+async function startGame() {
+
+    if (requestBusy) return;
+
+    stopGamePolling();
     stopCountdown();
+
+    requestBusy = true;
+
+    const session = ++gameSession;
 
     if (gameOverModal.open) {
         gameOverModal.close();
     }
 
-    let deck = createDeck();
+    try {
 
-    shuffleDeck(deck);
+        const response = await fetch("/api/start", {
+            method: "POST"
+        });
 
-    // Take 13 cards for the frontend preview.
-    hand = deck.slice(0, 13);
+        if (!response.ok) {
+            throw new Error("Failed to start game");
+        }
 
-    selectedCards = [];
+        const data = await response.json();
 
-    round = 1;
-    pile = 0;
-    chosenRank = 0;
+        if (session !== gameSession) return;
 
-    activePlayer = "you";
-    challengeActive = false;
-    gameFinished = false;
+        serverState = null;
+        selectedCards = [];
+        hand = [];
+        gameFinished = false;
 
-    for (let player of players) {
-        playerCounts[player] = 13;
+        activityLog.innerHTML = "";
+        clearRevealedCards();
+
+        showScreen(gameScreen);
+
+        addActivity("A new game has started.");
+        addActivity("You received 13 cards.");
+
+        applyGameState(data);
+
+        startGamePolling();
+
+    } catch (error) {
+
+        console.error(error);
+        alert("Could not start the game.");
+
+    } finally {
+
+        requestBusy = false;
+        updateButtons();
     }
-
-    document.getElementById("round-number").textContent =
-        "ROUND 01";
-
-    document.getElementById("revealed-cards").innerHTML = "";
-
-    currentRank.textContent = "—";
-
-    activityLog.innerHTML = "";
-
-    showScreen(gameScreen);
-
-    updatePlayerCounts();
-    updatePile();
-    renderHand();
-
-    setActivePlayer("you");
-
-    setAnnouncement("CHOOSE A RANK");
-
-    addActivity("A new game has started.");
-
-    addActivity("You received 13 cards.");
-
-    rankModal.showModal();
 }
+
 
 
 // =========================================
@@ -240,26 +256,26 @@ const rankButtons = document.querySelectorAll(
 
 rankButtons.forEach(function (button) {
 
-    button.addEventListener("click", function () {
+    button.addEventListener("click", async function () {
 
-        chosenRank = Number(button.dataset.rank);
+        if (requestBusy) return;
 
-        currentRank.textContent =
-            rankNames[chosenRank - 1].toUpperCase();
+        const selectedRank = Number(button.dataset.rank);
 
-        rankModal.close();
+        rankButtons.forEach(b => b.disabled = true);
 
-        setAnnouncement("YOUR TURN");
+        try {
 
-        addActivity(
-            "You selected " + rankNames[chosenRank - 1] + "."
-        );
+            await sendGameAction("/api/rank", {
+                rank: selectedRank
+            });
 
-        updateButtons();
+        } finally {
+
+            rankButtons.forEach(b => b.disabled = false);
+        }
     });
 });
-
-
 // Prevent Escape from skipping rank selection.
 
 rankModal.addEventListener("cancel", function (event) {
@@ -373,39 +389,30 @@ function selectCard(index) {
 }
 
 
-// =========================================
-// 10. UPDATE BUTTONS
-// =========================================
-
 function updateButtons() {
 
     playButton.disabled =
+        requestBusy ||
         selectedCards.length === 0 ||
         activePlayer !== "you" ||
         challengeActive ||
         gameFinished ||
-        chosenRank === 0;
+        chosenRank === 0 ||
+        serverState?.phase !== "play";
 
-    if (selectedCards.length === 0) {
+    playButton.textContent =
+        selectedCards.length === 0
+            ? "PLAY CARDS"
+            : "PLAY " + selectedCards.length +
+              (selectedCards.length === 1 ? " CARD" : " CARDS");
 
-        playButton.textContent = "PLAY CARDS";
-
-    } else if (selectedCards.length === 1) {
-
-        playButton.textContent = "PLAY 1 CARD";
-
-    } else {
-
-        playButton.textContent =
-            "PLAY " + selectedCards.length + " CARDS";
-    }
-
-    // Enabled only during a real opponent's challenge
-    // window after we connect the C backend.
-
-    bluffButton.disabled = true;
+    bluffButton.disabled =
+        requestBusy ||
+        gameFinished ||
+        serverState?.phase !== "challenge" ||
+        serverState?.lastPlayer === 0 ||
+        serverState?.remainingMs <= 0;
 }
-
 
 // =========================================
 // 11. PLAY SELECTED CARDS
@@ -413,88 +420,40 @@ function updateButtons() {
 
 playButton.addEventListener("click", playCards);
 
-function playCards() {
 
-    if (playButton.disabled) {
+async function playCards() {
+
+    if (playButton.disabled || requestBusy) {
         return;
     }
 
-    const numberPlayed = selectedCards.length;
-    const handElements = playerHand.children;
+    const selected = [...selectedCards];
 
-const destination = cardPile.hidden
-    ? document.querySelector(".table-centre")
-    : cardPile;
+    await sendGameAction(
+        "/api/play",
+        selected,
+        function () {
 
-selectedCards.forEach(function (index, position) {
+            const handElements = playerHand.children;
 
-    animateCardMovement(
-        handElements[index],
-        destination,
-        position * 120
-    );
+            const destination = cardPile.hidden
+                ? document.querySelector(".table-centre")
+                : cardPile;
 
-});
+            selected.forEach(function (index, position) {
 
-    // Remove selected cards from the hand.
+                animateCardMovement(
+                    handElements[index],
+                    destination,
+                    position * 120
+                );
+            });
 
-    hand = hand.filter(function (card, index) {
-
-        return !selectedCards.includes(index);
-    });
-
-    pile += numberPlayed;
-
-    selectedCards = [];
-
-    playerCounts.you = hand.length;
-
-    updatePlayerCounts();
-    updatePile();
-
-    challengeActive = true;
-
-    renderHand();
-
-    setAnnouncement(
-        "YOU PLAYED " + numberPlayed +
-        (numberPlayed === 1 ? " CARD" : " CARDS")
-    );
-
-    addActivity(
-        "You claimed " + numberPlayed + " × " +
-        rankNames[chosenRank - 1] + "."
-    );
-
-    if (hand.length === 0) {
-
-        setAnnouncement(
-            "FINAL CHALLENGE WINDOW!",
-            "final-card"
-        );
-    }
-
-    startCountdown(function () {
-
-        // Temporary preview only.
-        // No actual bot decisions are made yet.
-
-        if (hand.length === 0) {
-
-            showWinner("you");
-
-        } else {
-
-            setActivePlayer("harvey");
-
-            setAnnouncement("HARVEY'S TURN");
-
-            addActivity(
-                "Frontend preview paused. Backend required."
-            );
+            selectedCards = [];
         }
-    });
+    );
 }
+
 
 
 // =========================================
@@ -1029,3 +988,382 @@ window.testClearReveal = function () {
 
     clearRevealedCards();
 };
+
+// =========================================
+// LIVE BACKEND SYNCHRONIZATION
+// =========================================
+
+// Convert C card values into display values.
+function convertServerCard(card) {
+
+    return {
+        rank: ranks[card.rank - 1],
+        suit: suits[card.suit]
+    };
+}
+
+
+// Send an action to the C backend.
+async function sendGameAction(path, body, onSuccess) {
+
+    if (requestBusy) return;
+
+    requestBusy = true;
+
+    const session = gameSession;
+
+    updateButtons();
+
+    try {
+
+        const response = await fetch(path, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(body)
+        });
+
+        if (session !== gameSession) return;
+
+        if (!response.ok) {
+
+            // The game may have advanced before our request.
+            const latest = await fetch("/api/state");
+
+            if (latest.ok) {
+
+                const data = await latest.json();
+
+                if (session === gameSession) {
+                    applyGameState(data);
+                }
+            }
+
+            return;
+        }
+
+        const data = await response.json();
+
+        if (session !== gameSession) return;
+
+        if (onSuccess) {
+            onSuccess();
+        }
+
+        applyGameState(data);
+
+    } catch (error) {
+
+        console.error(error);
+        setAnnouncement("CONNECTION ERROR — RETRYING");
+
+    } finally {
+
+        requestBusy = false;
+        updateButtons();
+    }
+}
+
+
+// Retrieve the latest game state.
+async function pollGameState() {
+
+    if (requestBusy || gameFinished) return;
+
+    requestBusy = true;
+
+    const session = gameSession;
+
+    try {
+
+        const response = await fetch("/api/state", {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error("State request failed");
+        }
+
+        const data = await response.json();
+
+        if (session !== gameSession) return;
+
+        applyGameState(data);
+
+    } catch (error) {
+
+        console.error(error);
+
+    } finally {
+
+        requestBusy = false;
+        updateButtons();
+    }
+}
+
+
+// Start retrieving the state every 250 milliseconds.
+function startGamePolling() {
+
+    stopGamePolling();
+
+    gamePolling = setInterval(pollGameState, 250);
+}
+
+
+// Stop polling when leaving the game.
+function stopGamePolling() {
+
+    clearInterval(gamePolling);
+    gamePolling = null;
+}
+
+
+// Human calls bluff.
+bluffButton.addEventListener("click", async function () {
+
+    if (bluffButton.disabled || requestBusy) {
+        return;
+    }
+
+    await sendGameAction("/api/bluff", {
+        playId: serverState.playId
+    });
+});
+
+
+// Apply the authoritative C game state.
+function applyGameState(data) {
+
+    const previous = serverState;
+
+    const phaseChanged =
+        !previous || previous.phase !== data.phase;
+
+    const newPlay =
+        data.playId !== (previous?.playId ?? 0);
+
+    const newRound =
+        !previous || previous.round !== data.round;
+
+    const handChanged =
+        !previous ||
+        JSON.stringify(previous.hand) !==
+        JSON.stringify(data.hand);
+
+    serverState = data;
+
+    // Update the shared game variables.
+    round = data.round;
+    chosenRank = data.currentRank;
+    pile = data.pileCount;
+
+    challengeActive = data.phase === "challenge";
+
+    activePlayer = data.phase === "play"
+        ? players[data.currentPlayer]
+        : "";
+
+    players.forEach(function (player, index) {
+
+        playerCounts[player] = data.playerCounts[index];
+    });
+
+    // Only redraw the hand when its contents change.
+    if (handChanged) {
+
+        hand = data.hand.map(convertServerCard);
+
+        selectedCards = [];
+
+        renderHand();
+    }
+
+    updatePlayerCounts();
+    updatePile();
+
+    document.getElementById("round-number").textContent =
+        "ROUND " + String(round).padStart(2, "0");
+
+    currentRank.textContent = chosenRank === 0
+        ? "—"
+        : rankNames[chosenRank - 1].toUpperCase();
+
+    if (newRound && round > 1) {
+
+        addActivity("Round " + round + " has started.");
+    }
+
+    // Display the backend-controlled timer.
+    challengeTimer.hidden = !challengeActive;
+
+    if (challengeActive) {
+
+        timerText.textContent =
+            (data.remainingMs / 1000).toFixed(1) +
+            " seconds remaining";
+
+        timerBar.style.width =
+            (data.remainingMs / 5000) * 100 + "%";
+    }
+
+    // Rank selection phase.
+    if (data.phase === "rank") {
+
+        if (phaseChanged || newRound) {
+
+            clearRevealedCards();
+
+            setActivePlayer(players[data.currentPlayer]);
+
+            setAnnouncement(
+                data.currentPlayer === 0
+                    ? "CHOOSE A RANK"
+                    : players[data.currentPlayer].toUpperCase() +
+                      " IS CHOOSING A RANK"
+            );
+        }
+
+        if (data.currentPlayer === 0 && !rankModal.open) {
+
+            rankModal.showModal();
+        }
+    }
+
+    // Playing phase.
+    else if (data.phase === "play") {
+
+        if (rankModal.open) {
+            rankModal.close();
+        }
+
+        if (phaseChanged) {
+
+            clearRevealedCards();
+
+            setActivePlayer(players[data.currentPlayer]);
+
+            setAnnouncement(
+                data.currentPlayer === 0
+                    ? "YOUR TURN"
+                    : players[data.currentPlayer].toUpperCase() +
+                      "'S TURN"
+            );
+
+            if (previous?.phase === "rank") {
+
+                addActivity(
+                    players[data.currentPlayer].toUpperCase() +
+                    " selected " +
+                    rankNames[chosenRank - 1] + "."
+                );
+            }
+        }
+    }
+
+    // Challenge phase.
+    else if (data.phase === "challenge") {
+
+        if (rankModal.open) {
+            rankModal.close();
+        }
+
+        if (newPlay || phaseChanged) {
+
+            const player = players[data.lastPlayer];
+
+            setActivePlayer(player);
+
+            // No player may play during a challenge.
+            activePlayer = "";
+
+            setAnnouncement(
+                player.toUpperCase() + " PLAYED " +
+                data.lastPlayCount +
+                (data.lastPlayCount === 1 ? " CARD" : " CARDS")
+            );
+
+            addActivity(
+                player.toUpperCase() + " claimed " +
+                data.lastPlayCount + " × " +
+                rankNames[chosenRank - 1] + "."
+            );
+
+            // Animate the bot's card entering the pile.
+            if (data.lastPlayer !== 0) {
+
+                animateCardMovement(
+                    document.getElementById(player),
+                    cardPile
+                );
+            }
+
+            if (data.playerCounts[data.lastPlayer] === 0) {
+
+                setAnnouncement(
+                    "FINAL CHALLENGE WINDOW!",
+                    "final-card"
+                );
+            }
+        }
+    }
+
+    // Challenge result.
+    else if (data.phase === "result") {
+
+        if (phaseChanged || newPlay) {
+
+            const challenger = players[data.challenger];
+            const accused = players[data.accused];
+            const loser = players[data.loser];
+            const winner = players[data.currentPlayer];
+
+            players.forEach(function (player) {
+
+                setPlayerState(player, "waiting");
+            });
+
+            setPlayerState(loser, "caught", "LOST");
+            setPlayerState(winner, "success", "WON");
+
+            setAnnouncement(
+                data.bluffDetected
+                    ? accused.toUpperCase() + " WAS BLUFFING!"
+                    : accused.toUpperCase() + " WAS TRUTHFUL!"
+            );
+
+            revealCards(
+                data.revealedCards.map(convertServerCard)
+            );
+
+            addActivity(
+                challenger.toUpperCase() +
+                " challenged " + accused.toUpperCase() + "."
+            );
+
+            addActivity(
+                loser.toUpperCase() + " collected the pile."
+            );
+        }
+    }
+
+    // Game finished.
+    else if (data.phase === "finished") {
+
+        if (!gameFinished) {
+
+            stopGamePolling();
+
+            if (rankModal.open) {
+                rankModal.close();
+            }
+
+            clearRevealedCards();
+
+            showWinner(players[data.winner]);
+        }
+    }
+
+    updateButtons();
+}
