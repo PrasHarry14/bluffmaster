@@ -19,7 +19,7 @@ jobs:
     steps:
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Compile C game
         run: make all
@@ -46,9 +46,8 @@ jobs:
             --retry-connrefused --retry-delay 1 \
             http://localhost:8080/
 
-      - name: Test game API
-        run: |
-          curl --fail http://localhost:8080/api/state
+            - name: Test game API
+            run: python3 tests/test_api.py
 
       - name: Display container logs
         if: always()
