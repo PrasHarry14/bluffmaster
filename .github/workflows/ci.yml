@@ -1,0 +1,59 @@
+
+name: BluffMaster CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile C game
+        run: make all
+
+      - name: Run unit tests
+        run: make test
+
+      - name: Compile HTTP server
+        run: |
+          gcc -Wall -Wextra -Werror -std=c11 \
+            src/server.c src/game.c -o server
+
+      - name: Build Docker image
+        run: docker build -t bluffmaster:ci .
+
+      - name: Start Docker container
+        run: |
+          docker run -d --name bluffmaster-ci \
+            -p 127.0.0.1:8080:8080 bluffmaster:ci
+
+      - name: Test website
+        run: |
+          curl --fail --retry 10 \
+            --retry-connrefused --retry-delay 1 \
+            http://localhost:8080/
+
+      - name: Test game API
+        run: |
+          curl --fail http://localhost:8080/api/state
+
+      - name: Display container logs
+        if: always()
+        run: docker logs bluffmaster-ci || true
+
+      - name: Stop Docker container
+        if: always()
+        run: docker rm -f bluffmaster-ci || true
