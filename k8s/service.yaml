@@ -1,0 +1,17 @@
+
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: bluffmaster-service
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app: bluffmaster
+
+  ports:
+    - protocol: TCP
+      port: 8080
+      targetPort: 8080
