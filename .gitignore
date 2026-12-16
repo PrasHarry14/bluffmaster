@@ -1,9 +1,23 @@
+# Compiled executables
 /bluffmaster
 /test_game
-/servergit status
-*.o
-.DS_Store
-*.swp
-/src/main
-*.dSYM/
 /server
+/src/main
+
+# Build and debugging files
+*.o
+*.dSYM/
+
+# macOS files
+.DS_Store
+
+# Editor files
+.vscode/
+*.swp
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Temporary files
+/Makefile_backup/
