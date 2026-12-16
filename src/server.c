@@ -312,7 +312,11 @@ int main(void) {
     address.sin_port = htons(PORT);
 
     // Only allow connections from this computer.
-    address.sin_addr.s_addr = inet_addr("127.0.0.1");
+    const char *host = getenv("BLUFFMASTER_HOST");
+
+address.sin_addr.s_addr = inet_addr(
+    host != NULL ? host : "127.0.0.1"
+);
 
 
     // STEP 4: Bind the socket to port 8080.

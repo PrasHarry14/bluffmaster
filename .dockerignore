@@ -1,0 +1,12 @@
+.git
+.github
+.gitignore
+.vscode
+.DS_Store
+*.dSYM
+*.o
+bluffmaster
+server
+test_game
+src/main
+Makefile_backup
