@@ -1,10 +1,20 @@
-
-#define main game_main
-#include "../src/main.c"
-#undef main
-
+#include "../src/game.h"
 #include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+// Additional test function declarations
 
+void testChooseRank(void);
+void testInvalidRank(void);
+void testRankReset(void);
+void testPlaySingleCard(void);
+void testPlayMultipleCards(void);
+void testDuplicateSelection(void);
+void testInvalidSelection(void);
+void testInvalidPlayCount(void);
+void testPlayWithoutRank(void);
+void testCardConservation(void);
 // ========================================
 // TEST 1: Deck initialization
 // ========================================
@@ -555,6 +565,16 @@ void testTruthfulFinalCard(void) {
 // ========================================
 
 void testBluffingFinalCard(void) {
+testChooseRank();
+testInvalidRank();
+testRankReset();
+testPlaySingleCard();
+testPlayMultipleCards();
+testDuplicateSelection();
+testInvalidSelection();
+testInvalidPlayCount();
+testPlayWithoutRank();
+testCardConservation();
 
     Player players[PLAYERS] = {
         {"YOU", {{0}}, 0},
@@ -587,6 +607,240 @@ void testBluffingFinalCard(void) {
     assert(game.currentRank == 0);
 
     printf("PASS 20: Bluffing with final card\n");
+}
+
+
+// TEST 21: Valid rank selection
+
+void testChooseRank(void) {
+
+    Game game = {0};
+
+    assert(chooseRank(&game, 5) == 1);
+    assert(game.currentRank == 5);
+
+    printf("PASS 21: Valid rank selection\n");
+}
+
+
+// TEST 22: Invalid rank selection
+
+void testInvalidRank(void) {
+
+    Game game = {0};
+
+    game.currentRank = 5;
+
+    assert(chooseRank(&game, 0) == 0);
+    assert(chooseRank(&game, 14) == 0);
+    assert(chooseRank(&game, -1) == 0);
+
+    assert(game.currentRank == 5);
+
+    printf("PASS 22: Invalid rank rejection\n");
+}
+
+
+// TEST 23: New round resets previous play
+
+void testRankReset(void) {
+
+    Game game = {0};
+
+    game.lastPlayer = 2;
+    game.lastPlayCount = 3;
+
+    assert(chooseRank(&game, 10) == 1);
+
+    assert(game.lastPlayer == -1);
+    assert(game.lastPlayCount == 0);
+
+    printf("PASS 23: New round reset\n");
+}
+
+
+// Helper: Prepare a simple game for testing
+
+void preparePlayTest(Game *game, Player players[]) {
+
+    *game = (Game){0};
+
+    for (int i = 0; i < PLAYERS; i++) {
+        players[i] = (Player){0};
+    }
+
+    game->currentPlayer = 0;
+    game->currentRank = 5;
+    game->lastPlayer = -1;
+
+    players[0].hand[0] = (Card){5, 0};
+    players[0].hand[1] = (Card){7, 1};
+    players[0].hand[2] = (Card){5, 2};
+    players[0].cardCount = 3;
+}
+
+
+// TEST 24: Playing one card
+
+void testPlaySingleCard(void) {
+
+    Game game;
+    Player players[PLAYERS];
+
+    preparePlayTest(&game, players);
+
+    int selected[] = {0};
+
+    assert(playSelected(&game, players, selected, 1) == 1);
+
+    assert(players[0].cardCount == 2);
+    assert(game.pileCount == 1);
+    assert(game.pile[0].rank == 5);
+    assert(game.currentPlayer == 1);
+    assert(game.lastPlayer == 0);
+    assert(game.lastPlayCount == 1);
+
+    printf("PASS 24: Playing one card\n");
+}
+
+
+// TEST 25: Playing multiple cards
+
+void testPlayMultipleCards(void) {
+
+    Game game;
+    Player players[PLAYERS];
+
+    preparePlayTest(&game, players);
+
+    int selected[] = {0, 2};
+
+    assert(playSelected(&game, players, selected, 2) == 1);
+
+    assert(players[0].cardCount == 1);
+    assert(players[0].hand[0].rank == 7);
+
+    assert(game.pileCount == 2);
+    assert(game.lastPlayCount == 2);
+
+    assert(game.pile[0].suit == 0);
+    assert(game.pile[1].suit == 2);
+
+    printf("PASS 25: Playing multiple cards\n");
+}
+
+
+// TEST 26: Duplicate card selection
+
+void testDuplicateSelection(void) {
+
+    Game game;
+    Player players[PLAYERS];
+
+    preparePlayTest(&game, players);
+
+    int selected[] = {0, 0};
+
+    assert(playSelected(&game, players, selected, 2) == 0);
+
+    assert(players[0].cardCount == 3);
+    assert(game.pileCount == 0);
+    assert(game.currentPlayer == 0);
+
+    printf("PASS 26: Duplicate selection rejection\n");
+}
+
+
+// TEST 27: Invalid card position
+
+void testInvalidSelection(void) {
+
+    Game game;
+    Player players[PLAYERS];
+
+    preparePlayTest(&game, players);
+
+    int selected[] = {3};
+    int negative[] = {-1};
+
+    assert(playSelected(&game, players, selected, 1) == 0);
+    assert(playSelected(&game, players, negative, 1) == 0);
+
+    assert(players[0].cardCount == 3);
+    assert(game.pileCount == 0);
+
+    printf("PASS 27: Invalid position rejection\n");
+}
+
+
+// TEST 28: Invalid number of cards
+
+void testInvalidPlayCount(void) {
+
+    Game game;
+    Player players[PLAYERS];
+
+    preparePlayTest(&game, players);
+
+    int selected[] = {0, 1, 2, 3, 4};
+
+    assert(playSelected(&game, players, selected, 0) == 0);
+    assert(playSelected(&game, players, selected, 4) == 0);
+    assert(playSelected(&game, players, selected, 5) == 0);
+
+    assert(players[0].cardCount == 3);
+    assert(game.pileCount == 0);
+
+    printf("PASS 28: Invalid play count rejection\n");
+}
+
+
+// TEST 29: Playing without choosing a rank
+
+void testPlayWithoutRank(void) {
+
+    Game game;
+    Player players[PLAYERS];
+
+    preparePlayTest(&game, players);
+
+    game.currentRank = 0;
+
+    int selected[] = {0};
+
+    assert(playSelected(&game, players, selected, 1) == 0);
+
+    assert(players[0].cardCount == 3);
+    assert(game.pileCount == 0);
+
+    printf("PASS 29: Play without rank rejection\n");
+}
+
+
+// TEST 30: Card conservation after playing
+
+void testCardConservation(void) {
+
+    Card deck[DECK_SIZE];
+    Player players[PLAYERS] = {0};
+    Game game = {0};
+
+    initializeDeck(deck);
+    shuffleDeck(deck);
+    dealCards(deck, players);
+
+    assert(chooseRank(&game, 5) == 1);
+
+    int selected[] = {0, 2, 4};
+
+    assert(playSelected(&game, players, selected, 3) == 1);
+
+    assert(players[0].cardCount == 10);
+    assert(game.pileCount == 3);
+
+    assert(validateGame(&game, players) == 1);
+
+    printf("PASS 30: Card conservation\n");
 }
 
 
@@ -627,7 +881,7 @@ int main(void) {
 
     printf("\n====================================\n");
     printf("         ALL TESTS PASSED!          \n");
-    printf("         TOTAL: 20/20 TESTS         \n");
+    printf("         TOTAL: 30/30 TESTS         \n");
     printf("====================================\n");
 
     return 0;

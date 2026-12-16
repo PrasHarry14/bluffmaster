@@ -189,6 +189,7 @@ function shuffleDeck(deck) {
 async function startGame() {
 
     if (requestBusy) return;
+        savePlayerName();
 
     stopGamePolling();
     stopCountdown();
@@ -656,19 +657,23 @@ function showWinner(player) {
 
     setPlayerState(player, "winner", "WINNER");
 
-    const name = player.toUpperCase();
+    const name = displayName(player);
+
+    const winMessage = name +
+        (isUnnamedHuman(player) ? " WIN" : " WINS");
 
     document.getElementById("winner-title").textContent =
-        player === "you" ? "YOU WIN!" : name + " WINS!";
+        winMessage + "!";
 
     document.getElementById("winner-message").textContent =
-        name + " wins BLUFFMASTER!";
+        winMessage + " BLUFFMASTER!";
 
-    setAnnouncement(name + " WINS BLUFFMASTER!");
+    setAnnouncement(winMessage + " BLUFFMASTER!");
 
     addActivity(name + " won the game.");
 
     gameOverModal.showModal();
+
     launchConfetti();
 }
 
@@ -853,11 +858,11 @@ function clearRevealedCards() {
 // 22. PILE COLLECTION ANIMATION
 // =========================================
 
-async function animatePileCollection(loser) {
+async function animatePileCollection(loser, cardCount = pile) {
 
     const target = document.getElementById(loser);
 
-    if (!target || pile === 0) {
+    if (!target || cardCount === 0) {
         return;
     }
 
@@ -865,16 +870,17 @@ async function animatePileCollection(loser) {
 
     const animations = [];
 
-    // Limit the number of animated cards
-    // to maintain smooth performance.
+    const visibleCards = Math.min(cardCount, 12);
 
-    const visibleCards = Math.min(pile, 12);
+    const source = cardPile.hidden
+        ? document.querySelector(".table-centre")
+        : cardPile;
 
     for (let i = 0; i < visibleCards; i++) {
 
         animations.push(
             animateCardMovement(
-                cardPile,
+                source,
                 target,
                 i * 70
             )
@@ -883,7 +889,6 @@ async function animatePileCollection(loser) {
 
     await Promise.all(animations);
 }
-
 // =========================================
 // 23. VICTORY CONFETTI
 // =========================================
@@ -1220,7 +1225,7 @@ function applyGameState(data) {
             setAnnouncement(
                 data.currentPlayer === 0
                     ? "CHOOSE A RANK"
-                    : players[data.currentPlayer].toUpperCase() +
+                    : displayName(players[data.currentPlayer]) +
                       " IS CHOOSING A RANK"
             );
         }
@@ -1247,14 +1252,14 @@ function applyGameState(data) {
             setAnnouncement(
                 data.currentPlayer === 0
                     ? "YOUR TURN"
-                    : players[data.currentPlayer].toUpperCase() +
+                    : displayName(players[data.currentPlayer]) +
                       "'S TURN"
             );
 
             if (previous?.phase === "rank") {
 
                 addActivity(
-                    players[data.currentPlayer].toUpperCase() +
+                    displayName(players[data.currentPlayer]) +
                     " selected " +
                     rankNames[chosenRank - 1] + "."
                 );
@@ -1279,13 +1284,13 @@ function applyGameState(data) {
             activePlayer = "";
 
             setAnnouncement(
-                player.toUpperCase() + " PLAYED " +
+                displayName(player) + " PLAYED " +
                 data.lastPlayCount +
                 (data.lastPlayCount === 1 ? " CARD" : " CARDS")
             );
 
             addActivity(
-                player.toUpperCase() + " claimed " +
+                displayName(player) + " claimed " +
                 data.lastPlayCount + " × " +
                 rankNames[chosenRank - 1] + "."
             );
@@ -1309,44 +1314,91 @@ function applyGameState(data) {
         }
     }
 
-    // Challenge result.
-    else if (data.phase === "result") {
 
-        if (phaseChanged || newPlay) {
+else if (data.phase === "result") {
 
-            const challenger = players[data.challenger];
-            const accused = players[data.accused];
-            const loser = players[data.loser];
-            const winner = players[data.currentPlayer];
+    if (phaseChanged || newPlay) {
 
-            players.forEach(function (player) {
+        const challenger = players[data.challenger];
+        const accused = players[data.accused];
+        const loser = players[data.loser];
+        const winner = players[data.currentPlayer];
 
-                setPlayerState(player, "waiting");
-            });
+        const collectedCards =
+            previous?.pileCount || data.revealedCards.length;
 
-            setPlayerState(loser, "caught", "LOST");
-            setPlayerState(winner, "success", "WON");
+        const session = gameSession;
+        const resultPlayId = data.playId;
 
-            setAnnouncement(
-                data.bluffDetected
-                    ? accused.toUpperCase() + " WAS BLUFFING!"
-                    : accused.toUpperCase() + " WAS TRUTHFUL!"
-            );
+        function resultStillActive() {
+
+            return session === gameSession &&
+                serverState?.phase === "result" &&
+                serverState?.playId === resultPlayId;
+        }
+
+        players.forEach(function (player) {
+
+            setPlayerState(player, "waiting");
+        });
+
+        // Stage 1: Someone calls bluff.
+        setPlayerState(challenger, "calling", "BLUFF!");
+
+        setAnnouncement(
+            displayName(challenger) +
+    (isUnnamedHuman(challenger)
+        ? " CALL BLUFF!"
+        : " CALLS BLUFF!")
+        );
+
+        addActivity(
+            displayName(challenger) +
+            " challenged " + displayName(accused) + "."
+        );
+
+        // Stage 2: Reveal the cards.
+        setTimeout(function () {
+
+            if (!resultStillActive()) return;
 
             revealCards(
                 data.revealedCards.map(convertServerCard)
             );
 
-            addActivity(
-                challenger.toUpperCase() +
-                " challenged " + accused.toUpperCase() + "."
-            );
+        }, 1000);
+
+        // Stage 3: Announce the result.
+        setTimeout(function () {
+
+            if (!resultStillActive()) return;
+
+            setPlayerState(loser, "caught", "LOST");
+            setPlayerState(winner, "success", "WON");
+
+           setAnnouncement(
+    displayName(accused) +
+    (isUnnamedHuman(accused) ? " WERE " : " WAS ") +
+    (data.bluffDetected ? "BLUFFING!" : "TRUTHFUL!")
+);
+        }, 2000);
+
+        // Stage 4: Animate pile collection.
+        setTimeout(function () {
+
+            if (!resultStillActive()) return;
+
+            animatePileCollection(loser, collectedCards);
 
             addActivity(
-                loser.toUpperCase() + " collected the pile."
+                displayName(loser) + " collected " +
+                collectedCards + " cards."
             );
-        }
+
+        }, 3500);
     }
+}
+
 
     // Game finished.
     else if (data.phase === "finished") {
@@ -1366,4 +1418,49 @@ function applyGameState(data) {
     }
 
     updateButtons();
+}
+// =========================================
+// PLAYER NAME CUSTOMIZATION
+// =========================================
+
+const playerNameInput =
+    document.getElementById("player-name");
+
+let playerName = "";
+
+try {
+    playerNameInput.value =
+        localStorage.getItem("bluffmasterName") || "";
+} catch (error) {
+    console.warn("Name storage unavailable.");
+}
+
+function savePlayerName() {
+
+    playerName = playerNameInput.value.trim().slice(0, 15);
+
+    try {
+        localStorage.setItem("bluffmasterName", playerName);
+    } catch (error) {
+        console.warn("Could not save player name.");
+    }
+
+    document.getElementById("you").textContent =
+        displayName("you");
+}
+
+function displayName(player) {
+
+    if (player === "you") {
+        return playerName
+            ? playerName.toUpperCase()
+            : "YOU";
+    }
+
+    return player.toUpperCase();
+}
+
+function isUnnamedHuman(player) {
+
+    return player === "you" && playerName === "";
 }

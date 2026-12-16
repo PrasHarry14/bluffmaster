@@ -1203,3 +1203,47 @@ button:not(:disabled):hover {
 #game-over-modal[open] {
     animation: fadeIn 0.5s ease;
 }
+/* Player name input */
+
+.name-entry {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin: 24px auto;
+    width: 100%;
+    max-width: 280px;
+}
+
+.name-entry label {
+    color: #edc46b;
+    font-size: 12px;
+    letter-spacing: 3px;
+}
+
+#player-name {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #edc46b;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.25);
+    color: #fff9ed;
+    font-size: 16px;
+    text-align: center;
+    outline: none;
+    box-sizing: border-box;
+}
+
+#player-name:focus {
+    box-shadow: 0 0 15px rgba(237, 196, 107, 0.3);
+}
+
+#player-name::placeholder {
+    color: #82988b;
+}
+
+#you {
+    overflow-wrap: anywhere;
+    text-align: center;
+    font-size: 13px;
+}

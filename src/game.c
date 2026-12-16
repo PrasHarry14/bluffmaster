@@ -619,7 +619,7 @@ static void resolveWebChallenge(int challenger){
     webPhase = RESULT;
 
     // Give the frontend time to display the result.
-    webDeadline = webNowMs() + 3000;
+    webDeadline = webNowMs() + 5000;
 }
 
 // Advance the game when a deadline expires.

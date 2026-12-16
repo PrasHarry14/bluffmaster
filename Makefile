@@ -11,7 +11,7 @@ run: all
 clean:
 	rm -f $(TARGET) test_game
 
-test_game: tests/test_game.c src/main.c src/game.c src/game.h
+test_game: tests/test_game.c src/game.c src/game.h
 	$(CC) $(CFLAGS) -Werror tests/test_game.c src/game.c -o test_game
 
 test: test_game
