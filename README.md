@@ -88,17 +88,18 @@ Beneath the casino-inspired interface lie a modular C game engine, a custom HTTP
 - GitHub Actions: Automated compilation, testing and container verification.
 
 # Tech Stack:
-Component:      Stack:
-Game Engine       C
-HTTP Server       C, POSIX sockets
-Frontend          HTML, JS, CSS
-Unit Test         C
-API Test          Python
-Communication     HTTP, JSON
-Containerization  Docker
-Orchestration     Kubernetes
-CI                GitHub Actions
-Version Control   GitHub, Git
+| Component | Stack |
+| :--- | :--- |
+| Game Engine | C |
+| HTTP Server | C, POSIX sockets |
+| Frontend | HTML, JS, CSS |
+| Unit Test | C |
+| API Test | Python |
+| Communication | HTTP, JSON |
+| Containerization | Docker |
+| Orchestration | Kubernetes |
+| CI | GitHub Actions |
+| Version Control | GitHub, Git |
 
 # Architecture:
 
@@ -131,35 +132,25 @@ Game state: Maintains the deck, player hands and current game information in mem
 **Communication flow:** The browser sends player actions through HTTP requests. The C backend processes them, updates the game state and returns JSON responses. The frontend polls for updated state every 250 ms.
 
 # Structure:
-bluffmaster/
-│
-├── src/
-│   ├── game.c             # Game engine and game logic
-│   ├── game.h             # Game structures and declarations
-│   ├── main.c             # Terminal game interface
-│   └── server.c           # HTTP server
-│
-├── public/
-│   ├── index.html         # Browser interface
-│   ├── style.css          # Styling and animations
-│   └── script.js          # Frontend interactions
-│
-├── tests/
-│   ├── test_game.c        # C unit tests
-│   └── test_api.py        # HTTP API integration tests
-│
-├── k8s/
-│   ├── deployment.yaml    # Kubernetes Deployment
-│   └── service.yaml       # Kubernetes Service
-│
-├── .github/
-│   └── workflows/
-│       └── ci.yml         # GitHub Actions workflow
-│
-├── Dockerfile
-├── .dockerignore
-├── Makefile
-└── README.md
+| Path | Description |
+| :--- | :--- |
+| `src/game.c` | Game engine and game logic |
+| `src/game.h` | Game structures and declarations |
+| `src/main.c` | Terminal game interface |
+| `src/server.c` | HTTP server |
+| `public/index.html` | Browser interface |
+| `public/style.css` | Styling and animations |
+| `public/script.js` | Frontend interactions |
+| `tests/test_game.c` | C unit tests |
+| `tests/test_api.py` | HTTP API integration tests |
+| `k8s/deployment.yaml` | Kubernetes Deployment |
+| `k8s/service.yaml` | Kubernetes Service |
+| `.github/workflows/ci.yml` | GitHub Actions workflow |
+| `Dockerfile` | Docker build instructions |
+| `.dockerignore` | Files excluded from Docker builds |
+| `Makefile` | Build automation |
+| `README.md` | Project documentation |
+
 
 # Built to be played. Tested to be trusted.
 BluffMaster was tested through automated unit tests, API integration tests, and additional randomized game simulations to verify game logic, API behaviour, and card consistency.
