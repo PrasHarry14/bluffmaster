@@ -1,28 +1,28 @@
 # ♠️BluffMaster🃏
 Four players. Fifty-two cards. One winner. Trust no one.
--
+
 # Welcome to the TABLE.
--
+
 BluffMaster is a strategy-based card game where players make claims about the cards they play, and their opponents decide whether to trust them. Play against three computer-controlled opponents. Choose a rank, place cards face down, call bluffs and try to empty your hand before everyone else. But remember: a wrong accusation means collecting the entire pile, and your objective is to be the first player to get rid of all your cards.
--
+
 # How to Play:
--
+
 Your goal is pretty simple. You gotta get rid of all your cards before the other players do. But there's a catch: you don't always have to tell the truth. And remember: a wrong accusation means collecting the entire pile.
--
+
 1. Choose a Rank
 At the start of each round, select a rank. Your plays must claim that rank.
--
+
 2. Play Your Cards
 Select between one and four cards from your hand and place them face down on the table. Declare that they belong to the selected rank.
--
+
 3. Tell the Truth... or Bluff
 Your declared rank doesn't necessarily have to match the cards you've played. Deception is part of the game.
--
+
 4. Call BLUFF!
 Think someone is lying? Challenge their play during the challenge window.
 If the challenge succeeds: The player who lied collects the pile.
 If the challenge fails: The challenger collects the pile.
--
+
 5. Win the Game
 Be the first player to empty your hand. Even the final play can be challenged, so don't celebrate too early.
 
