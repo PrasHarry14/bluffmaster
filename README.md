@@ -25,6 +25,14 @@ If the challenge fails: The challenger collects the pile.
 5. Win the Game
 Be the first player to empty your hand. Even the final play can be challenged, so don't celebrate too early.
 
+# Project Purpose
+
+BluffMaster uses a C-based game engine to manage and calculate the state of a four-player bluffing card game.
+
+The engine handles card distribution, player turns, move validation, bluff detection, challenge outcomes and winner determination. It also implements probability-based decision-making for computer-controlled opponents.
+
+Rather than performing a single mathematical calculation, the program combines multiple inputs, game rules and state transitions to determine the outcome of each action.
+
 # Meet Your Opponents:
 Harvey - The calculated strategist
 
