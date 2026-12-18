@@ -1,0 +1,12 @@
+# Runs the C unit tests inside Docker. Standalone: does not touch the main Dockerfile.
+#   docker build -f Dockerfile.test -t bluffmaster:test .
+# The build fails if any unit test fails.
+FROM gcc:14-bookworm
+
+WORKDIR /app
+COPY src/game.c src/game.h ./src/
+COPY tests/test_game.c ./tests/
+
+RUN gcc -Wall -Wextra -Werror -std=c11 \
+    tests/test_game.c src/game.c -o test_game \
+    && ./test_game

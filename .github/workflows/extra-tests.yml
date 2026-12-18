@@ -1,0 +1,43 @@
+name: BluffMaster Extra Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extra-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Run C unit tests inside Docker
+        run: docker build -f Dockerfile.test -t bluffmaster:test .
+
+      - name: Build runtime Docker image
+        run: docker build -t bluffmaster:extra .
+
+      - name: Start container
+        run: |
+          docker run -d --name bluffmaster-extra \
+            -p 127.0.0.1:8080:8080 bluffmaster:extra
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 \
+            http://localhost:8080/
+
+      - name: Bash API tests
+        run: bash tests/test_api.sh
+
+      - name: Show container logs
+        if: always()
+        run: docker logs bluffmaster-extra || true
+
+      - name: Stop container
+        if: always()
+        run: docker rm -f bluffmaster-extra || true
