@@ -1,11 +1,11 @@
 # ♠️BluffMaster🃏
 Four players. Fifty-two cards. One winner. Trust no one.
 -
-### Welcome to the TABLE.
+# Welcome to the TABLE.
 -
 BluffMaster is a strategy-based card game where players make claims about the cards they play, and their opponents decide whether to trust them. Play against three computer-controlled opponents. Choose a rank, place cards face down, call bluffs and try to empty your hand before everyone else. But remember: a wrong accusation means collecting the entire pile, and your objective is to be the first player to get rid of all your cards.
 -
-### How to Play:
+# How to Play:
 Your goal is pretty simple. You gotta get rid of all your cards before the other players do. But there's a catch: you don't always have to tell the truth. And remember: a wrong accusation means collecting the entire pile.
 -
 1. Choose a Rank
@@ -25,27 +25,29 @@ If the challenge fails: The challenger collects the pile.
 5. Win the Game
 Be the first player to empty your hand. Even the final play can be challenged, so don't celebrate too early.
 
-### Meet Your Opponents:
+# Meet Your Opponents:
 Harvey - The calculated strategist
-Mike - The guy whose bluffs are unpredictable
-Joe - The balanced competitor
--
 
-### Getting Started:
+Mike - The guy whose bluffs are unpredictable
+
+Joe - The balanced competitor
+
+
+# Getting Started:
 Ready to take a seat at the table? Pick your preferred way to play.
 
 1. Get the code
 First, clone the repository and enter the project directory:
-## git clone https://github.com/PrasHarry14/bluffmaster.git
-## cd bluffmaster
+# git clone https://github.com/PrasHarry14/bluffmaster.git
+# cd bluffmaster
 
 2. Play in your browser with Docker
 Have Docker installed and running? You can build and launch BluffMaster directly from your terminal.
 Build the Docker image:
-## docker build -t bluffmaster:1.0 .
+# docker build -t bluffmaster:1.0 .
 Start the game:
-### docker run --rm -p 127.0.0.1:8080:8080 bluffmaster:1.0
-## Open http://localhost:8080 in your browser and have fun!
+# docker run --rm -p 127.0.0.1:8080:8080 bluffmaster:1.0
+# Open http://localhost:8080 in your browser and have fun!
 Press Ctrl + C to stop the container.
 
 3. Prefer running it natively in VS Code?
@@ -53,17 +55,17 @@ No Docker needed! You can build and run the browser version directly from Visual
 - Open the cloned bluffmaster folder in VS Code.
 - Open the integrated terminal using Terminal → New Terminal.
 - Make sure GCC is installed, then compile the C HTTP server:
-### gcc -Wall -Wextra -Werror -std=c11 src/server.c src/game.c -o server
+# gcc -Wall -Wextra -Werror -std=c11 src/server.c src/game.c -o server
 - Start the server:
-### ./server
-- ## Open http://localhost:8080 in your browser and take your seat at the table!
+# ./server
+- # Open http://localhost:8080 in your browser and take your seat at the table!
 
 4. Prefer the terminal game?
 You can also run the command-line version directly from the VS Code terminal:
-### make run
+# make run
 
 
-### Behind the table:
+# Behind the table:
 Beneath the casino-inspired interface lie a modular C game engine, a custom HTTP server, automated testing and containerised infrastructure.
 - 52-card game engine: A complete deck distributed among four players.
 - Three computer opponents: Different probability-based playing and bluff-challenging behaviours.
@@ -76,7 +78,7 @@ Beneath the casino-inspired interface lie a modular C game engine, a custom HTTP
 - Kubernetes: Deployment and Service manifests with health probes and resource limits.
 - GitHub Actions: Automated compilation, testing and container verification.
 
-#### Tech Stack:
+# Tech Stack:
 Component:      Stack:
 Game Engine       C
 HTTP Server       C, POSIX sockets
@@ -89,7 +91,7 @@ Orchestration     Kubernetes
 CI                GitHub Actions
 Version Control   GitHub, Git
 
-#### Architecture:
+# Architecture:
 
 BluffMaster follows a layered client-server architecture. The browser handles presentation and player interactions, while the C backend manages the game logic and maintains the authoritative game state.
 
@@ -110,7 +112,7 @@ flowchart TD
     C --> B
 ```
 
-### Component Responsibilities
+# Component Responsibilities
 Browser frontend: Renders cards, handles player input and updates the interface.
 C HTTP server: Serves static files and processes HTTP API requests.
 Game engine: Validates moves, manages turns and resolves challenges.
@@ -119,7 +121,7 @@ Game state: Maintains the deck, player hands and current game information in mem
 
 **Communication flow:** The browser sends player actions through HTTP requests. The C backend processes them, updates the game state and returns JSON responses. The frontend polls for updated state every 250 ms.
 
-### Structure:
+# Structure:
 bluffmaster/
 │
 ├── src/
@@ -150,7 +152,7 @@ bluffmaster/
 ├── Makefile
 └── README.md
 
-### Built to be played. Tested to be trusted.
+# Built to be played. Tested to be trusted.
 BluffMaster was tested through automated unit tests, API integration tests, and additional randomized game simulations to verify game logic, API behaviour, and card consistency.
 - 30/30 C unit tests passed.
 - 9/9 API integration tests passed.
